@@ -6,12 +6,13 @@ import { ChevronDown } from 'lucide-react';
 import { useApi } from '@/lib/client';
 import { Button, Empty, PageHeader } from '@/components/ui';
 import { TeamBadge } from '@/components/cards';
-import { arr, byId, Load, label } from '../ops';
+import { arr, byId, CardIcon, Load, label } from '../ops';
 
 const TB = { points: 'points', gd: 'goal difference', gf: 'goals for', h2h: 'head-to-head', fairplay: 'fair play' };
 const EXTRA = ['W', 'D', 'L', 'GF', 'GA'];
 const DISC = { CS: 'cleanSheets', YC: 'yellow', RC: 'red' }; // team discipline / clean sheets come from /stats
-const HIDDEN = ['GF', 'GA', 'GD', ...Object.keys(DISC)]; // P/W/D/L/Pts stay visible on phones; the rest sit behind the toggle
+const HIDDEN = ['GF', 'GA', 'GD', 'CS']; // P/W/D/L/Pts and the YC/RC cards stay visible on phones; the rest sit behind the toggle
+const CARD_SR = { YC: 'Yellow cards', RC: 'Red cards' };
 const COLS = 2 + 1 + EXTRA.length + 1 + Object.keys(DISC).length + 1 + 1; // # team P W D L GF GA GD CS YC RC Pts history
 
 const when = (s) => (s ? new Date(s).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
@@ -29,6 +30,11 @@ function historyOf(matches, id) {
       return { m, home, opp: (home ? m.awayName : m.homeName) || 'TBD', gf, ga, fin, res: fin ? (gf > ga ? 'W' : gf < ga ? 'L' : 'D') : null };
     });
 }
+
+/** Card tally: a card icon with the count, dimmed at 0. */
+const CardCount = ({ n, color }) => (
+  <span className={clsx('inline-flex items-center gap-1', !n && 'opacity-40')}><CardIcon color={color} size={12} />{n}</span>
+);
 
 const RES = { W: 'bg-success/20 text-success ring-1 ring-success/40', D: 'bg-warning/15 text-warning ring-1 ring-warning/40', L: 'bg-danger/20 text-danger ring-1 ring-danger/40' };
 
@@ -96,7 +102,7 @@ export default function Standings({ params }) {
               <caption className="sr-only">Tournament standings and team records</caption>
               <thead><tr>
                 <th className="w-6 text-center sm:w-8">#</th><th>Team</th>
-                {['P', ...EXTRA, 'GD', ...Object.keys(DISC), 'Pts'].map((h) => <th key={h} className={clsx('text-center', hide(h))}>{h}</th>)}
+                {['P', ...EXTRA, 'GD', ...Object.keys(DISC), 'Pts'].map((h) => <th key={h} className={clsx('text-center', hide(h))}>{h === 'YC' ? <CardIcon color="yellow" size={14} className="align-middle" /> : h === 'RC' ? <CardIcon color="red" size={14} className="align-middle" /> : h}{CARD_SR[h] && <span className="sr-only">{CARD_SR[h]}</span>}</th>)}
                 <th className="w-9"><span className="sr-only">Match history</span></th>
               </tr></thead>
               <tbody>{rows.map((x, i) => {
@@ -106,7 +112,7 @@ export default function Standings({ params }) {
                     <tr className={clsx(lead && 'bg-primary/10 font-semibold')}>
                       <td className={clsx('text-center font-display text-base text-muted', (lead || qual) && 'border-l-4', lead ? 'border-l-primary' : qual && 'border-l-primary')}>{rank}</td>
                       <td className="max-w-[8rem] pr-2 sm:max-w-none"><Link href={`/t/${tid}/teams/${x.teamId}`} className="text-fg no-underline hover:no-underline"><TeamBadge team={x} size={28} /></Link></td>
-                      {['P', ...EXTRA, 'GD', ...Object.keys(DISC)].map((k) => <td key={k} className={clsx('text-center', hide(k))}>{val(x, k)}</td>)}
+                      {['P', ...EXTRA, 'GD', ...Object.keys(DISC)].map((k) => <td key={k} className={clsx('text-center', hide(k))}>{k === 'YC' || k === 'RC' ? <CardCount n={val(x, k)} color={k === 'YC' ? 'yellow' : 'red'} /> : val(x, k)}</td>)}
                       <td className={clsx('text-center font-display text-lg font-bold', lead && 'neon-text')}>{x.Pts}</td>
                       <td className="text-center">
                         <button type="button" aria-expanded={isOpen} aria-controls={`hist-${x.teamId}`} aria-label={`${isOpen ? 'Hide' : 'Show'} match history for ${x.name}`}

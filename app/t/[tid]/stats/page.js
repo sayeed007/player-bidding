@@ -4,7 +4,7 @@ import { use } from 'react';
 import { ArrowRight, Award, Goal, HandHelping, ShieldCheck, Star } from 'lucide-react';
 import { useApi } from '@/lib/client';
 import { Avatar, Card, Empty, PageHeader } from '@/components/ui';
-import { arr, byId, LeaderBoard, Load, label } from '../ops';
+import { arr, byId, LeaderBoard, Load, label, RedCardIcon, YellowCardIcon } from '../ops';
 
 // All leaderboards are visible at once (no tabs). Team table lives on /standings.
 const BOARDS = [
@@ -12,6 +12,8 @@ const BOARDS = [
   { key: 'assists', title: 'Top assists', unit: 'Assists', icon: HandHelping },
   { key: 'cleanSheets', title: 'Clean sheets', unit: 'CS', icon: ShieldCheck },
   { key: 'potm', title: 'Player of the match', unit: 'Awards', icon: Star },
+  { key: 'yellow', title: 'Yellow cards', unit: 'Yellow', icon: YellowCardIcon },
+  { key: 'red', title: 'Red cards', unit: 'Red', icon: RedCardIcon },
 ];
 export default function Stats({ params }) {
   const { tid } = use(params);

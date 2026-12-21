@@ -129,6 +129,14 @@ export function LeaderHero({ tid, x, pm = {}, unit }) {
   );
 }
 
+/** A small yellow/red referee card. Doubles as a lucide-style icon (size prop), so it fits LeaderBoard's `icon`. */
+export const CardIcon = ({ color = 'yellow', size = 18, className }) => (
+  <span aria-hidden className={clsx('inline-block shrink-0 rounded-[3px] shadow-sm ring-1 ring-black/20', color === 'red' ? 'bg-red-500' : 'bg-yellow-400', className)}
+    style={{ width: Math.round(size * 0.72), height: size }} />
+);
+export const YellowCardIcon = (p) => <CardIcon {...p} color="yellow" />;
+export const RedCardIcon = (p) => <CardIcon {...p} color="red" />;
+
 export const FILTER_SELECT = 'min-h-[44px] rounded-xl border border-line bg-surface2/70 px-3 text-base';
 export { dt };
 

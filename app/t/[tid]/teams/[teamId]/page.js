@@ -4,7 +4,7 @@ import { Goal, HandHelping, Star } from 'lucide-react';
 import { useApi } from '@/lib/client';
 import { Avatar, Empty, money } from '@/components/ui';
 import { PlayerTile, CatChip } from '@/components/cards';
-import { arr, byId, LeaderBoard, Load, MatchCard, SectionTitle, price } from '../../ops';
+import { arr, byId, LeaderBoard, Load, MatchCard, RedCardIcon, SectionTitle, YellowCardIcon, price } from '../../ops';
 
 export default function Team({ params }) {
   const { tid, teamId } = use(params);
@@ -53,6 +53,8 @@ export default function Team({ params }) {
             <LeaderBoard tid={tid} hideTeam title="Top scorers" icon={Goal} unit="Goals" rows={top('goals')} empty="No goals yet." />
             <LeaderBoard tid={tid} hideTeam title="Top assists" icon={HandHelping} unit="Assists" rows={top('assists')} empty="No assists yet." />
             <LeaderBoard tid={tid} hideTeam title="Player of the match" icon={Star} unit="Awards" rows={top('potm')} empty="No match awards yet." />
+            <LeaderBoard tid={tid} hideTeam title="Yellow cards" icon={YellowCardIcon} unit="Yellow" rows={top('yellow')} empty="No yellow cards." />
+            <LeaderBoard tid={tid} hideTeam title="Red cards" icon={RedCardIcon} unit="Red" rows={top('red')} empty="No red cards." />
           </div>
 
           <SectionTitle>{`Squad (${squad.length})`}</SectionTitle>
