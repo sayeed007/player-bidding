@@ -1,5 +1,5 @@
 import { api, body, col, fail, me, needTeam, audit, oid, tour } from '@/lib/server';
-import { getMatch } from '@/lib/matchapi';
+import { getMatch, squad } from '@/lib/matchapi';
 
 // Captain/owner of that team (or staff passing teamId) sets the lineup for their side.
 export const PUT = api(async (req, { params }) => {
@@ -18,8 +18,8 @@ export const PUT = api(async (req, { params }) => {
   if (size != null && !(Number.isInteger(size) && size >= 1 && size <= 11)) fail(400, 'pitch size must be 1 to 11');
   const t = await tour(tid);
   if (ids.length > (size || t.squadSize || 99)) fail(400, `at most ${size || t.squadSize} players on the pitch`);
-  const found = ids.length ? await (await col('players')).countDocuments({ tournamentId: oid(tid), teamId: oid(teamId), _id: { $in: ids.map(oid) } }) : 0;
-  if (found !== ids.length) fail(400, 'all players must belong to your squad');
+  const sq = await squad(tid, m); // includes today's guests, excludes the players they cover
+  if (ids.some((id) => String(sq.get(id)?.teamId) !== String(teamId))) fail(400, 'all players must be available for your team in this match');
   const clamp = (n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
   const set = { [`lineups.${side}`]: ids.map(oid) };
   if (pos.length || b.formation) {

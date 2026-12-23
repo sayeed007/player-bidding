@@ -14,7 +14,7 @@ export const GET = api(async (_req, { params }) => {
   const v = await viewer(t._id);
   const p = await load(t, params.pid);
   const own = v.u?.playerId && String(v.u.playerId) === String(p._id);
-  if (!v.staff && !own && !PLAYER_PUBLIC.includes(p.status)) fail(404, 'player not found');
+  if (!v.staff && !own && !p.releasedFrom && !PLAYER_PUBLIC.includes(p.status)) fail(404, 'player not found');
   return shapePlayer(p, t, v);
 });
 

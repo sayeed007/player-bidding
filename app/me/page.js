@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Target, Handshake, Square, Trophy, ArrowRight, CalendarDays } from 'lucide-react';
+import { Target, Handshake, Square, Trophy, Undo2, ArrowRight, CalendarDays } from 'lucide-react';
 import { useApi } from '@/lib/client';
 import { Stat, Avatar, StatusBadge, Skeleton, PageHeader, money } from '@/components/ui';
 import { CatChip } from '@/components/cards';
@@ -12,7 +12,7 @@ const NOTE = {
   in_auction: 'You are being auctioned right now!',
   sold: 'You have been picked by a team.',
   unsold: 'You were not picked in the auction yet.',
-  withdrawn: 'Your registration was withdrawn or rejected.',
+  withdrawn: 'You are no longer in this tournament (withdrawn, rejected or replaced).',
 };
 
 export default function Me() {
@@ -62,7 +62,7 @@ export default function Me() {
         <section aria-labelledby="player-performance" className="mt-5">
           <h2 id="player-performance" className="mb-3 mt-0 text-lg font-semibold">Match performance</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Stat label="Matches" value={mine.P} icon={Trophy} /><Stat label="Goals" value={mine.goals} icon={Target} /><Stat label="Assists" value={mine.assists} icon={Handshake} />
+            <Stat label="Matches" value={mine.P} icon={Trophy} /><Stat label="Goals" value={mine.goals} icon={Target} /><Stat label="Assists" value={mine.assists} icon={Handshake} /><Stat label="Own goals" value={mine.og} icon={Undo2} />
             <Stat label="Yellow" value={mine.yellow} icon={Square} /><Stat label="Red" value={mine.red} icon={Square} />
           </div>
         </section>

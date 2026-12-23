@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { Avatar, Card, Empty, Skeleton, dt } from '@/components/ui';
 import { PlayerPhoto } from '@/components/cards';
+import { goalsBySide } from '@/lib/standings';
 
 export const arr = (d, k) => (Array.isArray(d) ? d : d?.[k] || []);
 export const LIVE = ['live', 'half_time'];
@@ -38,6 +39,18 @@ export const Live = ({ children = 'LIVE' }) => (
 
 const when = (d) => (d ? new Date(d).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'TBD');
 
+/** Scorers under the score. Own goals sit on the side they count for, marked OG. */
+function Scorers({ m }) {
+  const g = goalsBySide(m);
+  if (!g.home.length && !g.away.length) return null;
+  const col = (list, right) => (
+    <ul className={clsx('m-0 min-w-0 list-none p-0', right && 'text-right')}>
+      {list.map((e) => <li key={e.id} className="break-words">{e.playerName || 'Unknown'}{e.minute > 0 && ` ${e.minute}'`}{e.type === 'penalty_goal' && ' (P)'}{e.type === 'own_goal' && <span className="font-semibold text-accent"> (OG)</span>}</li>)}
+    </ul>
+  );
+  return <div aria-label="Goals" className="mt-3 grid grid-cols-2 gap-4 border-t border-line pt-2 text-xs">{col(g.home)}{col(g.away, true)}</div>;
+}
+
 /** Gradient scoreboard card. teams: optional {id: team} lookup for logos/colours. big = giant numerals (home). */
 export function MatchCard({ tid, m, teams = {}, className, big, plain }) {
   const live = LIVE.includes(m.status), done = DONE.includes(m.status), shown = live || done;
@@ -68,6 +81,12 @@ export function MatchCard({ tid, m, teams = {}, className, big, plain }) {
         </div>
         {side(m.awayTeamId, m.awayName)}
       </div>
+      {shown && <Scorers m={m} />}
+      {m.guests?.length > 0 && (
+        <ul aria-label="Substitute players" className="m-0 mt-2 list-none p-0 text-center text-xs text-muted">
+          {m.guests.map((x) => <li key={x.playerId}><b className="text-fg">{x.name}</b>{x.fromName && ` (${x.fromName})`} plays for {String(x.teamId) === String(m.homeTeamId) ? m.homeName : m.awayName}{x.forName && `, in for ${x.forName}`}</li>)}
+        </ul>
+      )}
       <div className="mt-3 text-center text-xs text-muted">{when(m.start)}{m.venue ? ` · ${m.venue}` : ''}</div>
     </div>
   );

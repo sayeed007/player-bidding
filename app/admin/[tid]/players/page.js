@@ -1,6 +1,6 @@
 'use client';
 import { use, useEffect, useRef, useState } from 'react';
-import { Plus, Upload, Download, Images, Camera, ImagePlus, Search, ChevronRight, Check, X, Pause, Play, UserMinus, Pencil, Loader2, LayoutGrid, List } from 'lucide-react';
+import { Plus, Upload, Download, Images, Camera, ImagePlus, Search, ChevronRight, Check, X, Pause, Play, UserMinus, Pencil, Repeat2, Loader2, LayoutGrid, List } from 'lucide-react';
 import { call, useApi, parseCsv, downloadCsv, uploadImage } from '@/lib/client';
 import { Card, Button, Field, Msg, PageHeader, Table, Segmented, Sheet, Avatar, Badge, StatusBadge, Empty, Skeleton, useFlash, money } from '@/components/ui';
 import { CatChip, PlayerTile } from '@/components/cards';
@@ -20,6 +20,7 @@ export default function Players({ params }) {
   const [selId, setSelId] = useState(null);
   const [apprCat, setApprCat] = useState('');
   const [confirmW, setConfirmW] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const [imp, setImp] = useState(null);
   const [bulk, setBulk] = useState(false);
   const [busy, setBusy] = useState(null);
@@ -35,7 +36,7 @@ export default function Players({ params }) {
   const patch = (id, b) => call(`/api/t/${tid}/players/${id}`, b, 'PATCH');
 
   const act = (p, a, extra = {}) => flash(async () => { await call(`/api/t/${tid}/players/${p._id}/${a}`, extra); setSelId(null); setConfirmW(false); reload(); }, `${p.name}: ${a} done`);
-  const openSel = (p) => { setSelId(p._id); setApprCat(p.category || ''); setConfirmW(false); };
+  const openSel = (p) => { setSelId(p._id); setApprCat(p.category || ''); setConfirmW(false); setReplacing(false); };
   const edit = (p) => { setSelId(null); setForm({ ...EMPTY, ...p, phone: p.contact?.phone || '', email: p.contact?.email || '', category: p.category || '', basePrice: p.basePrice ?? '', position2: p.position2 || '', reason: '' }); };
   const save = (e) => {
     e.preventDefault();
@@ -201,6 +202,9 @@ export default function Players({ params }) {
               {sel.status === 'hold' && <Button variant="secondary" icon={Play} onClick={() => act(sel, 'release')}>Release</Button>}
               <Button variant="secondary" icon={Pencil} onClick={() => edit(sel)}>Edit</Button>
             </div>
+            {sel.teamId && ['auction_completed', 'tournament_in_progress'].includes(t?.status) && (replacing
+              ? <ReplaceForm tid={tid} out={sel} onCancel={() => setReplacing(false)} onSubmit={(b) => flash(async () => { await call(`/api/t/${tid}/players/${sel._id}/replace`, b); setSelId(null); setReplacing(false); reload(); }, `${sel.name} replaced`)} />
+              : <Button variant="secondary" icon={Repeat2} onClick={() => setReplacing(true)}>Replace player</Button>)}
             {!sel.teamId && ['pending', 'draft', 'approved', 'hold', 'unsold'].includes(sel.status) && (
               confirmW
                 ? <div className="grid gap-2 rounded-xl border border-danger/40 p-3"><p className="text-sm">Withdraw {sel.name} from the tournament?</p>
@@ -246,6 +250,33 @@ export default function Players({ params }) {
         )}
       </Sheet>
     </>
+  );
+}
+
+/** After the auction: hand `out`'s place in the team to a player without a team. */
+function ReplaceForm({ tid, out, onCancel, onSubmit }) {
+  const { data } = useApi(`/api/t/${tid}/players?all=1`);
+  const [f, setF] = useState({ inPlayerId: '', price: out.price ?? 0, outcome: 'withdrawn', reason: '', captain: false, force: false });
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const pool = (data?.players || []).filter((p) => !p.teamId && ['approved', 'unsold'].includes(p.status));
+  const inn = pool.find((p) => p._id === f.inPlayerId), other = inn && inn.category !== out.category;
+  const group = (label, list) => list.length > 0 && <optgroup label={label}>{list.map((p) => <option key={p._id} value={p._id}>{p.name} ({p.category || '?'}, {p.position})</option>)}</optgroup>;
+  const check = 'flex min-h-[44px] items-center gap-3 text-sm';
+  return (
+    <form className="grid gap-3 rounded-xl border border-line p-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await onSubmit(f); setBusy(false); }}>
+      <Field label={`Who replaces ${out.name}?`} hint={data && !pool.length ? 'No player without a team. Close this and use "Add player" first.' : 'Players without a team. For someone new, use "Add player" first.'}>
+        <select required value={f.inPlayerId} onChange={(e) => setF({ ...f, inPlayerId: e.target.value, force: false })}><option value="">{data ? 'Choose player' : 'Loading...'}</option>
+          {group(`Same category (${out.category})`, pool.filter((p) => p.category === out.category))}{group('Other categories', pool.filter((p) => p.category !== out.category))}</select>
+      </Field>
+      {other && <label className={check}><input type="checkbox" required className="!h-5 !min-h-0 !w-5 shrink-0" checked={f.force} onChange={set('force')} /><span className="text-warning">{inn.name} is category {inn.category || '?'}, not {out.category}. Accept a squad outside the category quota.</span></label>}
+      <Field label="Price" hint="Same price keeps the team's budget unchanged."><input type="number" inputMode="numeric" min="0" step="1" required value={f.price} onChange={set('price')} /></Field>
+      <Field label={`What happens to ${out.name}?`}><select value={f.outcome} onChange={set('outcome')}><option value="withdrawn">Leaves the tournament (unavailable or withdrew)</option><option value="unsold">Back to players without a team</option></select></Field>
+      {out.captain && <label className={check}><input type="checkbox" className="!h-5 !min-h-0 !w-5 shrink-0" checked={f.captain} onChange={set('captain')} /><span>{out.name} is the captain. Make the new player captain.</span></label>}
+      <Field label="Reason (required, audited)"><input required minLength={3} maxLength={300} value={f.reason} onChange={set('reason')} /></Field>
+      <p className="m-0 text-xs text-muted">Played matches and stats stay with {out.name}. The new player takes over in upcoming lineups, and everyone is notified of the change without the reason.</p>
+      <div className="grid grid-cols-2 gap-2"><Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button><Button disabled={busy || !f.inPlayerId}>Replace</Button></div>
+    </form>
   );
 }
 

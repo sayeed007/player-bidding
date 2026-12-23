@@ -81,6 +81,7 @@ function MatchPanel({ base, mid, flash, msg, onChange, close }) {
   const byId = (id) => all.find((x) => x._id === id);
   const final = m.resultState === 'final';
   const mate = (pid) => all.filter((p) => String(p.teamId) === String(byId(pid)?.teamId) && p._id !== pid);
+  const rival = (teamId) => (String(teamId) === String(m.homeTeamId) ? m.awayTeamId : m.homeTeamId);
   const run = (fn, ok) => flash(async () => { const r = await fn(); reload(); onChange(); return r; }, ok);
   const u = `${base}/matches/${mid}`;
   const strip = (e) => ({ type: e.type, minute: e.minute, period: e.period, playerId: e.playerId, assistPlayerId: e.assistPlayerId, inPlayerId: e.inPlayerId });
@@ -161,6 +162,8 @@ function MatchPanel({ base, mid, flash, msg, onChange, close }) {
         </Card>
       )}
 
+      <Guests base={base} m={m} squads={squads} final={final} run={run} />
+
       <Card title="Add event">
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-7">
           {QUICK.map((q) => (
@@ -181,6 +184,7 @@ function MatchPanel({ base, mid, flash, msg, onChange, close }) {
                 <span className="min-w-0 flex-1 text-sm">
                   <Badge color={['red', 'own_goal'].includes(e.type) ? 'red' : e.type === 'yellow' ? 'amber' : ['goal', 'penalty_goal'].includes(e.type) ? 'green' : 'neutral'}>{LABEL[e.type] || e.type}</Badge>
                   <span className="mt-1 block truncate font-semibold">{e.playerName}</span>
+                  {e.type === 'own_goal' && <span className="block truncate text-xs text-muted">Goal for {teamOf(m, rival(e.teamId)).name}</span>}
                   {(e.assistName || e.inName) && <span className="block truncate text-xs text-muted">{e.assistName ? `Assist: ${e.assistName}` : `On: ${e.inName}`}</span>}
                 </span>
                 <button aria-label="Delete event" onClick={() => confirm('Delete this event?') && remove(e)} className="sec !min-h-[44px] !w-11 !px-0 text-danger"><Trash2 size={18} /></button>
@@ -230,6 +234,7 @@ function MatchPanel({ base, mid, flash, msg, onChange, close }) {
           <div className="flex flex-col gap-3">
             <Msg {...msg} />
             <PlayerCard player={byId(sheet.playerId)} team={{ name: byId(sheet.playerId)?.side }} />
+            {sheet.type === 'own_goal' && <p className="m-0 rounded-xl bg-accent/10 px-3 py-2 text-sm">Own goal: the goal counts for <b>{teamOf(m, rival(byId(sheet.playerId)?.teamId)).name}</b>.</p>}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Minute"><input type="number" inputMode="numeric" autoFocus value={sheet.minute} onChange={(e) => setSheet({ ...sheet, minute: e.target.value })} /></Field>
               <Field label="Period"><select value={sheet.period} onChange={(e) => setSheet({ ...sheet, period: e.target.value })}>{['1H', '2H', 'ET', 'PEN'].map((p) => <option key={p}>{p}</option>)}</select></Field>
@@ -239,6 +244,48 @@ function MatchPanel({ base, mid, flash, msg, onChange, close }) {
         )}
       </Sheet>
     </div>
+  );
+}
+
+/** Match-day substitutes: a player of another team (or an unassigned one) plays for a short-handed side in this match only. */
+function Guests({ base, m, squads, final, run }) {
+  const EMPTY = { teamId: '', playerId: '', forPlayerId: '' };
+  const [f, setF] = useState(null); // null = form closed
+  const { data } = useApi(f ? `${base}/players?all=1` : null);
+  const teams = useApi(f ? `${base}/teams` : null).data?.teams || [];
+  const list = m.guests || [];
+  if (final && !list.length) return null;
+  const here = [m.homeTeamId, m.awayTeamId].map(String), taken = new Set(list.map((g) => String(g.playerId)));
+  const mates = (f?.teamId === String(m.homeTeamId) ? squads.home : squads.away).filter((p) => !p.guest);
+  const cat = mates.find((p) => p._id === f?.forPlayerId)?.category;
+  const pool = (data?.players || []).filter((p) => ['sold', 'approved', 'unsold'].includes(p.status) && !here.includes(String(p.teamId)) && !taken.has(p._id));
+  const opt = (p) => <option key={p._id} value={p._id}>{p.name} ({[p.category, p.position, teams.find((t) => t._id === p.teamId)?.name || 'no team'].filter(Boolean).join(', ')})</option>;
+  const add = async () => { if (await run(() => call(`${base}/matches/${m._id}/guests`, { ...f, forPlayerId: f.forPlayerId || undefined }), 'Substitute added')) setF(null); };
+  return (
+    <Card title="Substitute players" right={!final && !f && <Button size="sm" variant="secondary" onClick={() => setF(EMPTY)}>Add substitute</Button>}>
+      {!list.length && !f && <p className="m-0 text-sm text-muted">Someone missing today? Borrow a player from another team for this match only.</p>}
+      {list.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {list.map((g) => (
+            <li key={g.playerId} className="flex items-center gap-3 rounded-xl bg-surface2/60 p-3 text-sm">
+              <span className="min-w-0 flex-1"><b>{g.name}</b>{g.fromName && ` (${g.fromName})`}<span className="block text-xs text-muted">Plays for {teamOf(m, g.teamId).name}{g.forName && `, in for ${g.forName}`}</span></span>
+              {!final && <button aria-label={`Remove substitute ${g.name}`} onClick={() => run(() => call(`${base}/matches/${m._id}/guests`, { playerId: g.playerId }, 'DELETE'), 'Substitute removed')} className="sec !min-h-[44px] !w-11 !px-0 text-danger"><Trash2 size={18} /></button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {f && (
+        <div className="mt-3 grid gap-3">
+          <Field label="Team that needs a player"><select value={f.teamId} onChange={(e) => setF({ ...EMPTY, teamId: e.target.value })}><option value="">Choose team</option><option value={m.homeTeamId}>{m.homeName}</option><option value={m.awayTeamId}>{m.awayName}</option></select></Field>
+          {f.teamId && <>
+            <Field label="Absent player (optional)" hint="The substitute takes this player's place in the lineup."><select value={f.forPlayerId} onChange={(e) => setF({ ...f, forPlayerId: e.target.value })}><option value="">Nobody in particular</option>{mates.map((p) => <option key={p._id} value={p._id}>{p.name}{p.category && ` (${p.category})`}</option>)}</select></Field>
+            <Field label="Substitute"><select value={f.playerId} onChange={(e) => setF({ ...f, playerId: e.target.value })}><option value="">{data ? 'Choose player' : 'Loading...'}</option>
+              {cat ? <><optgroup label={`Same category (${cat})`}>{pool.filter((p) => p.category === cat).map(opt)}</optgroup><optgroup label="Other categories">{pool.filter((p) => p.category !== cat).map(opt)}</optgroup></> : pool.map(opt)}</select></Field>
+          </>}
+          <div className="grid grid-cols-2 gap-2"><Button variant="secondary" onClick={() => setF(null)}>Cancel</Button><Button disabled={!f.teamId || !f.playerId} onClick={add}>Add substitute</Button></div>
+        </div>
+      )}
+    </Card>
   );
 }
 

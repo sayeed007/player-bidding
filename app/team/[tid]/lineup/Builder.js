@@ -194,7 +194,7 @@ export default function Builder({ squad, initial, onSave, saving }) {
                   <Avatar src={p.photo} name={p.name} size={48} />
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-sm font-semibold leading-tight">{p.name}</span>
-                    <span className="mt-0.5 flex items-center justify-center gap-1.5 text-xs text-muted md:justify-start"><CatChip code={p.category} />{p.position || '—'}</span>
+                    <span className="mt-0.5 flex items-center justify-center gap-1.5 text-xs text-muted md:justify-start"><CatChip code={p.category} />{p.position || '—'}{p.guest && <b className="text-warning">Sub today</b>}</span>
                   </span>
                 </div>
               );

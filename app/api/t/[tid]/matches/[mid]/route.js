@@ -12,7 +12,7 @@ export const GET = api(async (req, { params }) => {
   const staff = await isStaff(tid);
   if (!m.published && !staff) fail(404, 'match not found');
   const cats = (await viewer(tid)).cats;
-  const sq = [...(await squad(tid, m)).values()].map((p) => ({ _id: p._id, name: p.name, position: p.position, ...(cats ? { category: p.category } : {}), captain: p.captain, teamId: p.teamId, photo: p.photo }));
+  const sq = [...(await squad(tid, m)).values()].map((p) => ({ _id: p._id, name: p.name, position: p.position, ...(cats ? { category: p.category } : {}), captain: p.captain, teamId: p.teamId, photo: p.photo, guest: p.guest }));
   const side = (t) => sq.filter((p) => String(p.teamId) === String(t));
   return { match: (await decorate(tid, [m], staff))[0], squads: { home: side(m.homeTeamId), away: side(m.awayTeamId) } };
 });

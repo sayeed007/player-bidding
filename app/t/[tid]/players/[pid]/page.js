@@ -54,7 +54,7 @@ export default function Player({ params }) {
           <SectionTitle>Statistics</SectionTitle>
           {stats ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {[['Played', stats.P], ['Goals', stats.goals], ['Assists', stats.assists], ['Clean sheets', stats.cleanSheets], ['Yellow', stats.yellow], ['Red', stats.red]].map(([l, v]) => (
+              {[['Played', stats.P], ['Goals', stats.goals], ['Assists', stats.assists], ['Clean sheets', stats.cleanSheets], ['Own goals', stats.og], ['Yellow', stats.yellow], ['Red', stats.red]].map(([l, v]) => (
                 <div key={l} className="grad-card rounded-2xl p-4 shadow-card">
                   <div className="text-xs font-semibold uppercase tracking-wider text-muted">{l}</div>
                   <div className="text-grad mt-1 font-display text-5xl font-bold tabular-nums">{v ?? 0}</div>
