@@ -9,6 +9,8 @@ import { POSITIONS, statusIndex, statusLabel, effectivePrice, matchPhotos } from
 const FILTERS = [['', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['hold', 'Hold'], ['in_auction', 'In auction'], ['sold', 'Sold'], ['unsold', 'Unsold'], ['withdrawn', 'Withdrawn']];
 const EMPTY = { name: '', photo: '', phone: '', email: '', employeeId: '', department: '', position: 'Midfielder', position2: '', category: '', basePrice: '', reason: '' };
 const PHOTO_REASON = 'photo update';
+// Imported players carry free-text positions ("Mid / Def"). Without that value as an option the browser shows the first one while the form still holds the old text.
+const positionsWith = (v) => (!v || POSITIONS.includes(v) ? POSITIONS : [v, ...POSITIONS]);
 
 export default function Players({ params }) {
   const { tid } = use(params);
@@ -231,8 +233,8 @@ export default function Players({ params }) {
             </div>
             <Field label="Name"><input required value={form.name} onChange={fset('name')} /></Field>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Position"><select value={form.position} onChange={fset('position')}>{POSITIONS.map((s) => <option key={s}>{s}</option>)}</select></Field>
-              <Field label="Secondary"><select value={form.position2} onChange={fset('position2')}><option value="">—</option>{POSITIONS.map((s) => <option key={s}>{s}</option>)}</select></Field>
+              <Field label="Position"><select required value={form.position} onChange={fset('position')}><option value="">Choose...</option>{positionsWith(form.position).map((s) => <option key={s}>{s}</option>)}</select></Field>
+              <Field label="Secondary"><select value={form.position2} onChange={fset('position2')}><option value="">—</option>{positionsWith(form.position2).map((s) => <option key={s}>{s}</option>)}</select></Field>
               <Field label="Category"><select required value={form.category} onChange={fset('category')}><option value="">—</option>{cats.map((c) => <option key={c.code} value={c.code}>{c.code} ({c.price})</option>)}</select></Field>
               <Field label="Base price" hint="Blank = category price"><input type="number" inputMode="numeric" min="0" value={form.basePrice} onChange={fset('basePrice')} /></Field>
             </div>
