@@ -2,9 +2,10 @@
 import { use, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CalendarDays, MapPin, Plus, Sparkles, X } from 'lucide-react';
 import { call, useApi } from '@/lib/client';
-import { dayLabel, groupMatches } from '@/lib/fixtures-view';
-import { isPlayedMatch, slotsPerDay } from '@/lib/fixtures';
-import { Badge, Button, Card, Empty, Field, Loading, Msg, PageHeader, Segmented, Sheet, StatusBadge, cx, dt, useFlash } from '@/components/ui';
+import { groupMatches, isDone, nextDay } from '@/lib/fixtures-view';
+import { fromMin, isPlayedMatch, slotsPerDay, toMin } from '@/lib/fixtures';
+import { Matchday } from '@/components/Matchday';
+import { Avatar, Badge, Button, Card, Empty, Field, Loading, Msg, PageHeader, Segmented, Sheet, StatusBadge, cx, dt, useFlash } from '@/components/ui';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const FORMATS = { single: 'Single round-robin', double: 'Double round-robin', knockout: 'Knockout', group_knockout: 'Groups + knockout', league_playoff: 'League + playoffs' };
@@ -40,39 +41,71 @@ function ChipList({ items, onChange, type = 'text', placeholder }) {
 }
 
 function MatchCard({ m, bad, right, showRound }) {
+  const done = isDone(m), off = ['cancelled', 'postponed'].includes(m.status), live = ['live', 'half_time'].includes(m.status);
+  const gap = (m.score?.home ?? 0) - (m.score?.away ?? 0), lost = (side) => done && gap !== 0 && (gap > 0) !== (side === 'home');
+  const team = (side) => (
+    <div className={cx('flex min-w-0 flex-col items-center gap-1.5 text-center', lost(side) && 'opacity-50')}>
+      <Avatar src={m[`${side}Logo`]} name={m[`${side}Name`].replace(/^Team\s+/i, '')} color={m[`${side}Color`]} size={44} className="ring-2 ring-white/20" />
+      <span className="w-full break-words font-display text-sm font-semibold uppercase leading-tight tracking-wide">{m[`${side}Name`]}</span>
+    </div>
+  );
   return (
-    <li className={cx('grad-card rounded-2xl p-3', bad && '!border-accent glow-accent')}>
+    <li className={cx('rounded-2xl p-3', done || off ? 'border border-line bg-bg/60' : 'grad-card', off && 'opacity-60', bad && '!border-accent glow-accent')}>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-        <span className="rounded-md bg-violet/20 px-2 py-0.5 font-display font-semibold uppercase tracking-wider text-violet">{m.stage}{m.group ? ` ${m.group}` : ''}{showRound ? ` · ${m.label || `R${m.round}`}` : ''}</span>
+        <span className={cx('rounded-md px-2 py-0.5 font-display font-semibold uppercase tracking-wider', done ? 'bg-surface2 text-muted' : 'bg-violet/20 text-violet')}>{m.stage}{m.group ? ` ${m.group}` : ''}{showRound && !['league', 'group'].includes(m.stage) ? ` · ${m.label || `R${m.round}`}` : ''}</span>
         {bad && <AlertTriangle size={14} className="text-accent" aria-label="Has a problem" />}
         <span className="ml-auto">{right}</span>
       </div>
-      <div className="mt-2 font-display text-lg font-semibold uppercase leading-tight tracking-wide">{m.homeName} <span className="neon-text-accent px-1 text-sm">vs</span> {m.awayName}</div>
-      <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">
+      <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        {team('home')}
+        <span className="min-w-[56px] text-center font-display font-bold tabular-nums">{done || live ? <span className={cx('text-3xl', live && 'neon-text-accent')}>{m.score.home}-{m.score.away}</span> : <span className="neon-text-accent text-sm uppercase">vs</span>}</span>
+        {team('away')}
+      </div>
+      <div className="mt-3 flex flex-wrap justify-center gap-x-3 text-xs text-muted">
         <span className="inline-flex items-center gap-1 tabular-nums"><CalendarDays size={13} aria-hidden className="text-cyan" />{m.start ? dt(m.start) : 'Unscheduled'}</span>
-        {m.venue && <span className="inline-flex items-center gap-1"><MapPin size={13} aria-hidden className="text-cyan" />{m.venue}</span>}
+        {m.venue && <span className="inline-flex min-w-0 items-center gap-1 break-all"><MapPin size={13} aria-hidden className="shrink-0 text-cyan" />{m.venue}</span>}
       </div>
     </li>
   );
 }
 
-/** Matches grouped by calendar day (by="date") or by round (by="round"). Always date/time-ordered inside a group, so an edited match moves itself. */
-function Rounds({ matches, renderRight, badIds, by = 'round' }) {
-  const groups = groupMatches(matches, by);
+/** Matches grouped by matchday (by="date") or by the generator's round (by="round"). Always date/time-ordered, so an edited match moves itself. */
+function Rounds({ matches, renderRight, badIds, by = 'round', onAdd }) {
+  const groups = groupMatches(matches, by), next = by === 'date' ? nextDay(matches) : '';
   if (!groups.length) return <Empty>No matches.</Empty>;
   return (
     <div className="flex flex-col gap-4">
-      {groups.map(([k, ms]) => (
-        <section key={k || 'none'}>
-          <h3 className="mb-2 mt-0 flex items-baseline gap-2 font-display text-sm font-semibold uppercase tracking-widest text-cyan">
-            {by === 'date' ? dayLabel(k) : k}<span className="text-xs font-medium normal-case tracking-normal text-muted">{ms.length} {ms.length === 1 ? 'match' : 'matches'}</span>
-          </h3>
+      {groups.map(([k, ms], i) => (
+        <Matchday key={k || 'none'} day={k} title={by === 'round' ? k : ''} matches={ms} index={i} next={!!k && k === next}
+          right={onAdd && by === 'date' && k && !ms.every(isDone) && <Button size="md" variant="secondary" icon={Plus} onClick={() => onAdd(ms)}>Add match</Button>}>
           <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 md:grid-cols-2">
-            {ms.map((m, i) => <MatchCard key={m._id || i} m={m} showRound={by === 'date'} bad={badIds?.has(m.key) || badIds?.has(m._id)} right={renderRight?.(m)} />)}
+            {ms.map((m, j) => <MatchCard key={m._id || j} m={m} showRound={by === 'date'} bad={badIds?.has(m.key) || badIds?.has(m._id)} right={renderRight?.(m)} />)}
           </ul>
-        </section>
+        </Matchday>
       ))}
     </div>
+  );
+}
+
+/** Add one match by hand. `init` = prefilled {start, venue} of the matchday it was opened from. */
+function AddMatch({ base, teams, init, onDone, onCancel }) {
+  const [f, setF] = useState({ homeTeamId: '', awayTeamId: '', stage: 'league', label: '', referee: '', publish: true, force: false, ...init });
+  const [msg, flash] = useFlash();
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const pick = (k, label, other) => <Field label={label}><select required value={f[k]} onChange={set(k)}><option value="">Choose team</option>{teams.filter((t) => t._id !== f[other]).map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}</select></Field>;
+  return (
+    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); flash(async () => { await call(`${base}/matches`, f); onDone(); }, 'Match added'); }}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{pick('homeTeamId', 'Home team', 'awayTeamId')}{pick('awayTeamId', 'Away team', 'homeTeamId')}</div>
+      <Field label="Match type"><select value={f.stage} onChange={set('stage')}><option value="league">League match (counts in the points table)</option><option value="playoff">Playoff / extra match (no table points)</option></select></Field>
+      {f.stage === 'playoff' && <Field label="Name" hint="Shown on the card, e.g. Third place."><input maxLength={100} value={f.label} onChange={set('label')} placeholder="Extra match" /></Field>}
+      <Field label="Start"><input required type="datetime-local" value={f.start} onChange={set('start')} /></Field>
+      <Field label="Venue"><input maxLength={100} value={f.venue} onChange={set('venue')} /></Field>
+      <Field label="Referee"><input maxLength={100} value={f.referee} onChange={set('referee')} /></Field>
+      <label className="flex min-h-[44px] items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={f.publish} onChange={set('publish')} />Publish now and notify both teams</label>
+      <label className="flex min-h-[44px] items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={f.force} onChange={set('force')} />Add even if it conflicts (for example, these teams already have a match)</label>
+      <Msg {...msg} />
+      <div className="grid grid-cols-2 gap-2"><Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button><Button>Add match</Button></div>
+    </form>
   );
 }
 
@@ -99,11 +132,12 @@ export default function Fixtures({ params }) {
   const [prev, setPrev] = useState(null);
   const [replace, setReplace] = useState(false);
   const [ed, setEd] = useState(null);
+  const [add, setAdd] = useState(null); // prefill of the add-match form while it is open
   const [msg, flash] = useFlash();
   const [gmsg, gflash] = useFlash(); // generate/save messages: shown beside the buttons, where you are looking
   const [tried, setTried] = useState(false);
   const startRef = useRef(null), errRef = useRef(null);
-  const teamCount = (useApi(`${base}/teams`).data?.teams || []).length;
+  const teams = useApi(`${base}/teams`).data?.teams || [], teamCount = teams.length;
   useEffect(() => { if (gmsg.err) errRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [gmsg]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const num = (k, label, hint) => <Field label={label} hint={hint}><input type="number" inputMode="numeric" value={f[k]} onChange={set(k)} /></Field>;
@@ -140,24 +174,25 @@ export default function Fixtures({ params }) {
   const postpone = () => patch(ed._id, { status: 'postponed', reason: ed.reason }).then(() => setEd(null));
   const cancel = () => confirm('Cancel this match?') && act(() => call(`${base}/matches/${ed._id}?reason=${encodeURIComponent(ed.reason || '')}`, undefined, 'DELETE'), 'Cancelled').then(() => setEd(null));
 
+  // next free slot of that day: 5 minutes after its last match
+  const addTo = (ms) => { const l = ms.at(-1); setAdd({ start: l.end ? fromMin(toMin(l.end) + 5) : l.start, venue: l.venue || '' }); };
+
   const viol = prev?.violations || [];
   const badIds = new Set(viol.flatMap((v) => v.ids || []));
   const knock = ['group_knockout', 'league_playoff'].includes(f.format);
 
   return (
     <div className="flex flex-col">
-      <PageHeader title="Fixtures" subtitle="Generate, review and publish the match schedule" right={<Button icon={Sparkles} onClick={() => setGen(true)}>Generate fixtures</Button>} />
+      <PageHeader title="Fixtures" subtitle="Generate, review and publish the match schedule" right={<div className="flex flex-wrap gap-2"><Button variant="secondary" icon={Plus} onClick={() => setAdd({ start: '', venue: matches.at(-1)?.venue || '' })}>Add match</Button><Button icon={Sparkles} onClick={() => setGen(true)}>Generate fixtures</Button></div>} />
       <Msg {...msg} />
       {!gen && <Msg {...gmsg} />}
       <Card title={`Tournament matches (${matches.length})`}
-        right={<div className="flex flex-wrap items-center gap-2"><Segmented value={view} onChange={setView} options={[{ value: 'date', label: 'By date' }, { value: 'round', label: 'By round' }]} /><Button size="md" variant="secondary" onClick={() => confirm('Publish all draft matches and notify everyone?') && act(() => call(`${base}/fixtures/publish`, {}), (r) => `Published ${r.published}`)}>Publish fixtures</Button></div>}>
+        right={<div className="flex flex-wrap items-center gap-2"><Segmented value={view} onChange={setView} options={[{ value: 'date', label: 'By matchday' }, { value: 'round', label: 'By round' }]} /><Button size="md" variant="secondary" onClick={() => confirm('Publish all draft matches and notify everyone?') && act(() => call(`${base}/fixtures/publish`, {}), (r) => `Published ${r.published}`)}>Publish fixtures</Button></div>}>
         {error ? <div role="alert" className="my-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger/10 p-3 text-sm text-danger"><span className="min-w-0 break-words">{error}</span><Button variant="secondary" onClick={reload}>Retry</Button></div> : !data ? <Loading /> : (
-          <Rounds matches={matches} by={view} renderRight={(m) => (
+          <Rounds matches={matches} by={view} onAdd={addTo} renderRight={(m) => (
             <span className="inline-flex flex-wrap items-center justify-end gap-2">
               <StatusBadge status={m.status} />{!m.published && <Badge>draft</Badge>}
-              {m.resultState === 'final'
-                ? <span className="font-display text-xl font-bold tabular-nums text-fg">{m.score.home}-{m.score.away}</span>
-                : <Button size="md" variant="secondary" onClick={() => setEd({ _id: m._id, name: `${m.homeName} vs ${m.awayName}`, start: m.start || '', venue: m.venue || '', referee: m.referee || '', reason: '', force: false, status: m.status })}>Edit</Button>}
+              {m.resultState !== 'final' && <Button size="md" variant="secondary" onClick={() => setEd({ _id: m._id, name: `${m.homeName} vs ${m.awayName}`, start: m.start || '', venue: m.venue || '', referee: m.referee || '', reason: '', force: false, status: m.status })}>Edit</Button>}
             </span>
           )} />
         )}
@@ -217,7 +252,7 @@ export default function Fixtures({ params }) {
         <div className="mt-4 border-t border-line pt-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h3 className="m-0 min-w-0 flex-1 font-display text-base uppercase tracking-wide">Preview ({prev.count} matches{prev.kept ? `, ${prev.kept} played kept` : ''})</h3>
-            <Segmented value={view} onChange={setView} options={[{ value: 'date', label: 'By date' }, { value: 'round', label: 'By round' }]} />
+            <Segmented value={view} onChange={setView} options={[{ value: 'date', label: 'By matchday' }, { value: 'round', label: 'By round' }]} />
             <Badge color={viol.length ? 'amber' : 'green'}>{viol.length ? `${viol.length} problem(s)` : 'No problems'}</Badge>
           </div>
           {viol.length > 0 && (
@@ -236,6 +271,10 @@ export default function Fixtures({ params }) {
           </div>
         </div>
       )}
+      </Sheet>
+
+      <Sheet open={!!add} onClose={() => setAdd(null)} title="Add match">
+        {add && <AddMatch base={base} teams={teams} init={add} onCancel={() => setAdd(null)} onDone={() => { setAdd(null); reload(); }} />}
       </Sheet>
 
       <Sheet open={!!ed} onClose={() => setEd(null)} title="Edit / reschedule match">

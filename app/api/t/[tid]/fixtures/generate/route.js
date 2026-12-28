@@ -1,6 +1,7 @@
 import { api, body, col, fail, need, oid, tour, audit, json } from '@/lib/server';
 import { generateFixtures, generateRemaining, isPlayedMatch } from '@/lib/fixtures';
 import { decorate, teamsOf } from '@/lib/matchapi';
+import { dayKey, matchdays } from '@/lib/fixtures-view';
 
 // Preview by default. {save:true} stores as unpublished drafts. Replacing existing matches needs {replace:true}.
 // {keepPlayed:true}: matches with a final result are left untouched and only the rest is re-scheduled.
@@ -29,7 +30,8 @@ export const POST = api(async (req, { params }) => {
     ...m, tournamentId: oid(tid), homeTeamId: toId(m.homeTeamId), awayTeamId: toId(m.awayTeamId), status: 'scheduled', published: false,
     score: { home: 0, away: 0 }, resultState: 'open', events: [], lineups: { home: [], away: [] }, referee: '', potmPlayerId: null, history: [],
   }));
-  if (!b.save) return { matches: await decorate(tid, docs), violations: r.violations, count: docs.length, kept: r.kept || 0 };
+  const days = matchdays([...played, ...docs]); // preview numbers: as the schedule will be after saving
+  if (!b.save) return { matches: (await decorate(tid, docs)).map((m) => ({ ...m, matchday: days.get(dayKey(m)) })), violations: r.violations, count: docs.length, kept: r.kept || 0 };
 
   if (r.violations.length && !b.force) fail(400, `Schedule has ${r.violations.length} problem(s): ${r.violations.slice(0, 3).map((v) => v.message).join('; ')}. Fix the parameters or pass force.`);
   const keep = new Set(played.map((m) => String(m._id)));

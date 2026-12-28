@@ -7,7 +7,7 @@ import { Avatar, Card, Empty, dt } from '@/components/ui';
 import { TeamBadge, PlayerTile } from '@/components/cards';
 import { arr, byId, Countdown, DONE, Hero, LIVE, LeaderHero, Load, Live, MatchCard, SectionTitle, label, price } from './ops';
 
-function StandingsPreview({ tid, rows }) {
+function StandingsPreview({ tid, rows, qualify }) {
   if (!rows.length) return <Empty>The table appears after the first result.</Empty>;
   return (
     <div className="grad-card overflow-hidden rounded-2xl shadow-card">
@@ -15,10 +15,10 @@ function StandingsPreview({ tid, rows }) {
         <span>#</span><span>Team</span><span className="text-center">P</span><span className="text-center">W</span><span className="text-center">L</span><span className="text-right">Pts</span>
       </div>
       {rows.map((x, i) => {
-        const lead = i === 0 && x.P;
+        const lead = i === 0 && x.P, out = qualify > 0 && x.rank > qualify; // out: below the playoff places
         return (
           <Link key={x.teamId} href={`/t/${tid}/teams/${x.teamId}`}
-            className={`grid min-h-[48px] grid-cols-[28px_1fr_28px_28px_28px_40px] items-center gap-2 border-b border-line px-3 text-sm text-fg no-underline last:border-0 hover:bg-surface2 hover:no-underline ${lead ? 'bg-primary/10 shadow-[inset_3px_0_0_rgb(var(--primary))]' : ''}`}>
+            className={`grid min-h-[48px] grid-cols-[28px_1fr_28px_28px_28px_40px] items-center gap-2 border-b border-line px-3 text-sm text-fg no-underline last:border-0 hover:bg-surface2 hover:no-underline ${lead ? 'bg-primary/10 shadow-[inset_3px_0_0_rgb(var(--primary))]' : out ? `bg-danger/10 ${x.rank === qualify + 1 ? 'shadow-[inset_0_3px_0_rgb(var(--danger))]' : ''}` : ''}`}>
             <span className="font-display tabular-nums text-muted">{x.rank ?? i + 1}</span>
             <TeamBadge team={x} size={28} />
             <span className="text-center tabular-nums">{x.P}</span><span className="text-center tabular-nums">{x.W}</span><span className="text-center tabular-nums">{x.L}</span>
@@ -36,7 +36,7 @@ export default function Home({ params }) {
   const { tid } = use(params);
   const r = useApi(`/api/t/${tid}`);
   const ms = arr(useApi(`/api/t/${tid}/matches`, { poll: 30000 }).data, 'matches');
-  const sd = arr(useApi(`/api/t/${tid}/standings`, { poll: 30000 }).data, 'rows');
+  const table = useApi(`/api/t/${tid}/standings`, { poll: 30000 }).data, sd = arr(table, 'rows');
   const scorers = arr(useApi(`/api/t/${tid}/leaderboards`).data?.scorers ?? null, 'scorers');
   const teams = arr(useApi(`/api/t/${tid}/teams`).data, 'teams');
   const players = arr(useApi(`/api/t/${tid}/players`).data, 'players');
@@ -101,7 +101,7 @@ export default function Home({ params }) {
           <div className="grid gap-x-6 md:grid-cols-2">
             <div>
               <SectionTitle href={`/t/${tid}/standings`} linkText="Full table">Standings</SectionTitle>
-              <StandingsPreview tid={tid} rows={sd.slice(0, 6)} />
+              <StandingsPreview tid={tid} rows={sd.slice(0, 6)} qualify={table?.qualify} />
             </div>
             <div>
               <SectionTitle href={`/t/${tid}/stats`} linkText="All stats">Top scorers</SectionTitle>

@@ -1,4 +1,5 @@
 'use client';
+import { matchName } from '@/lib/fixtures-view';
 import Link from 'next/link';
 import { use, useState, Fragment } from 'react';
 import clsx from 'clsx';
@@ -56,7 +57,7 @@ function History({ id, name, rows }) {
                 <span aria-label={res ? { W: 'Win', D: 'Draw', L: 'Loss' }[res] : 'Not played'} className={clsx('grid h-9 w-9 place-items-center rounded-lg font-display text-lg font-bold', res ? RES[res] : 'bg-surface2 text-muted')}>{res || '–'}</span>
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{home ? 'vs' : '@'} {opp}</span>
-                  <span className="block truncate text-xs text-muted">{[m.label || (m.round ? `${label(m.stage)} · round ${m.round}` : label(m.stage)), when(m.start), m.venue].filter(Boolean).join(' · ')}</span>
+                  <span className="block truncate text-xs text-muted">{[matchName(m), when(m.start), m.venue].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className="text-right font-display text-xl font-bold tabular-nums">
                   {fin || live ? <>{gf ?? 0}<span className="mx-1 text-muted">–</span>{ga ?? 0}</> : <span className="text-xs font-semibold uppercase tracking-wider text-muted">{label(m.status)}</span>}
@@ -81,7 +82,7 @@ export default function Standings({ params }) {
   const [open, setOpen] = useState({}); // teamId -> true: history is hidden until asked for
   const tour = t?.tournament || t;
   const tb = (tour?.tiebreak || ['points', 'gd', 'gf']).map((k) => TB[k] || k).join(' > ');
-  const q = tour?.qualifyCount ?? tour?.qualifiers; // optional qualification cut-off, highlighted if the API provides it
+  const q = r.data?.qualify; // teams ranked below this miss the playoffs: red line above them
   const hide = (k) => (HIDDEN.includes(k) && !more ? 'hidden md:table-cell' : '');
   const val = (x, k) => (DISC[k] ? ts[String(x.teamId)]?.[DISC[k]] ?? 0 : x[k]);
   const toggle = (id) => setOpen((o) => ({ ...o, [id]: !o[id] }));
@@ -106,11 +107,11 @@ export default function Standings({ params }) {
                 <th className="w-9"><span className="sr-only">Match history</span></th>
               </tr></thead>
               <tbody>{rows.map((x, i) => {
-                const rank = x.rank ?? i + 1, lead = rank === 1 && x.P, qual = q && rank <= q, isOpen = !!open[x.teamId];
+                const rank = x.rank ?? i + 1, lead = rank === 1 && x.P, qual = q > 0 && rank <= q, out = q > 0 && rank > q, isOpen = !!open[x.teamId];
                 return (
                   <Fragment key={x.teamId}>
-                    <tr className={clsx(lead && 'bg-primary/10 font-semibold')}>
-                      <td className={clsx('text-center font-display text-base text-muted', (lead || qual) && 'border-l-4', lead ? 'border-l-primary' : qual && 'border-l-primary')}>{rank}</td>
+                    <tr className={clsx(lead && 'bg-primary/10 font-semibold', out && 'bg-danger/10', out && rank === q + 1 && '[&>td]:!border-t-[3px] [&>td]:!border-t-danger')}>
+                      <td className={clsx('text-center font-display text-base text-muted', (lead || qual || out) && 'border-l-4', out ? 'border-l-danger' : 'border-l-primary')}>{rank}{out && <span className="sr-only"> (outside the qualification places)</span>}</td>
                       <td className="max-w-[8rem] pr-2 sm:max-w-none"><Link href={`/t/${tid}/teams/${x.teamId}`} className="text-fg no-underline hover:no-underline"><TeamBadge team={x} size={28} /></Link></td>
                       {['P', ...EXTRA, 'GD', ...Object.keys(DISC)].map((k) => <td key={k} className={clsx('text-center', hide(k))}>{k === 'YC' || k === 'RC' ? <CardCount n={val(x, k)} color={k === 'YC' ? 'yellow' : 'red'} /> : val(x, k)}</td>)}
                       <td className={clsx('text-center font-display text-lg font-bold', lead && 'neon-text')}>{x.Pts}</td>
@@ -126,7 +127,7 @@ export default function Standings({ params }) {
                 );
               })}</tbody>
             </table>
-            <p className="m-0 border-t border-line p-3 text-xs leading-relaxed text-muted">{q ? 'Qualification places are highlighted. ' : ''}Final results only. Tie-break order: {tb}.{tour?.pointsRule && ` Win ${tour.pointsRule.win}, draw ${tour.pointsRule.draw}, loss ${tour.pointsRule.loss}.`} CS = clean sheets, YC/RC = yellow/red cards.</p>
+            <p className="m-0 border-t border-line p-3 text-xs leading-relaxed text-muted">{q > 0 && rows.some((x) => x.rank > q) && <span className="mb-1 flex items-center gap-2 font-semibold text-danger"><span aria-hidden className="h-[3px] w-6 rounded-full bg-danger" />Below the red line: in danger of missing the playoffs (top {q}{d.groups ? ' of each group' : ''} qualify)</span>}Final results only. Tie-break order: {tb}.{tour?.pointsRule && ` Win ${tour.pointsRule.win}, draw ${tour.pointsRule.draw}, loss ${tour.pointsRule.loss}.`} CS = clean sheets, YC/RC = yellow/red cards.</p>
           </div>
         );
       }}</Load>

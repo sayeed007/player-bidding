@@ -1,7 +1,7 @@
 import { api, body, col, fail, need, oid, tour, audit, json } from '@/lib/server';
 import { viewer } from '@/lib/setup-server';
-import { fromMin, toMin, validateSchedule } from '@/lib/fixtures';
-import { STATUSES, decorate, getMatch, isStaff, matchTitle, notifyTeams, squad } from '@/lib/matchapi';
+import { fromMin, toMin } from '@/lib/fixtures';
+import { STATUSES, conflicts, decorate, getMatch, isStaff, matchTitle, notifyTeams, squad } from '@/lib/matchapi';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,9 +49,8 @@ export const PATCH = api(async (req, { params }) => {
   const touchesSchedule = SCHEDULE.some((k) => k in set) || (set.status && !['postponed', 'cancelled'].includes(set.status));
   if (touchesSchedule) {
     const all = await (await col('matches')).find({ tournamentId: oid(tid) }).toArray();
-    const saved = (await (await col('fixture_params')).findOne({ tournamentId: oid(tid) }))?.params || {};
     const merged = all.map((x) => (String(x._id) === String(mid) ? { ...x, ...set } : x));
-    const bad = validateSchedule(merged, { matchDuration: t.matchDuration, ...saved }).filter((v) => v.ids.includes(String(mid)));
+    const bad = await conflicts(tid, t, merged, mid);
     if (bad.length && !b.force) return json({ error: `Conflicts: ${bad.map((v) => v.message).join('; ')}`, violations: bad }, 409);
   }
 

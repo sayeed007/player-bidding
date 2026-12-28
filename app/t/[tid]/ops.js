@@ -6,6 +6,7 @@ import clsx from 'clsx';
 import { Avatar, Card, Empty, Skeleton, dt } from '@/components/ui';
 import { PlayerPhoto } from '@/components/cards';
 import { goalsBySide } from '@/lib/standings';
+import { matchName } from '@/lib/fixtures-view';
 
 export const arr = (d, k) => (Array.isArray(d) ? d : d?.[k] || []);
 export const LIVE = ['live', 'half_time'];
@@ -54,6 +55,8 @@ function Scorers({ m }) {
 /** Gradient scoreboard card. teams: optional {id: team} lookup for logos/colours. big = giant numerals (home). */
 export function MatchCard({ tid, m, teams = {}, className, big, plain }) {
   const live = LIVE.includes(m.status), done = DONE.includes(m.status), shown = live || done;
+  const flat = done && !big; // played: flat, no team tint or neon; the hero cards on the home page keep their look
+  const gap = (m.score?.home ?? 0) - (m.score?.away ?? 0), won = !done ? null : gap ? (gap > 0 ? m.homeTeamId : m.awayTeamId) : m.winnerTeamId;
   const hc = teams[String(m.homeTeamId)]?.color, ac = teams[String(m.awayTeamId)]?.color;
   const side = (id, name) => {
     const t = teams[String(id)] || {};
@@ -63,21 +66,21 @@ export function MatchCard({ tid, m, teams = {}, className, big, plain }) {
         <span className="w-full break-words font-display text-sm font-semibold uppercase leading-tight tracking-wide">{name || 'TBD'}</span>
       </>
     );
-    const cls = 'flex min-w-0 flex-col items-center gap-1.5 text-center text-fg no-underline hover:no-underline';
+    const cls = clsx('flex min-w-0 flex-col items-center gap-1.5 text-center text-fg no-underline hover:no-underline', flat && won && String(won) !== String(id) && 'opacity-50');
     return plain ? <div className={cls}>{inner}</div> : <Link href={`/t/${tid}/teams/${id}`} className={cls}>{inner}</Link>;
   };
   return (
     <div className={clsx('grad-card relative overflow-hidden rounded-2xl p-3 shadow-card', big && 'p-4', live && 'glow-accent !border-accent/70', className)}
-      style={hc || ac ? { backgroundImage: `linear-gradient(90deg, ${hc || 'transparent'}33, transparent 40%, transparent 60%, ${ac || 'transparent'}33), linear-gradient(145deg, rgb(var(--surface2)), rgb(var(--surface)))` } : undefined}>
+      style={flat ? { background: 'rgb(var(--bg) / .55)', boxShadow: 'none' } : hc || ac ? { backgroundImage: `linear-gradient(90deg, ${hc || 'transparent'}33, transparent 40%, transparent 60%, ${ac || 'transparent'}33), linear-gradient(145deg, rgb(var(--surface2)), rgb(var(--surface)))` } : undefined}>
       <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted">
-        <span className="min-w-0 break-words font-semibold uppercase tracking-wider">{m.stage ? label(m.stage) : 'Match'}{m.round ? ` · R${m.round}` : ''}</span>
-        {live ? <Live>{m.status === 'half_time' ? 'HT' : 'LIVE'}</Live> : done ? <span className="rounded-full bg-surface2 px-2 py-0.5 font-bold">{m.status === 'forfeited' ? 'Forfeit' : 'FT'}</span>
+        <span className="min-w-0 break-words font-semibold uppercase tracking-wider">{matchName(m)}</span>
+        {live ? <Live>{m.status === 'half_time' ? 'HT' : 'LIVE'}</Live> : done ? <span className="rounded-full bg-success/15 px-2 py-0.5 font-bold text-success">{m.status === 'forfeited' ? 'Forfeit' : 'FT'}</span>
           : m.status && m.status !== 'scheduled' ? <span className="font-medium capitalize">{label(m.status)}</span> : null}
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         {side(m.homeTeamId, m.homeName)}
         <div className={clsx('min-w-[84px] text-center font-display font-bold tabular-nums', big ? 'text-5xl sm:text-6xl' : 'text-3xl')}>
-          {shown ? <span className={clsx(live ? 'neon-text-accent' : 'neon-text')}>{m.score?.home ?? 0}<span className="mx-1 text-muted">:</span>{m.score?.away ?? 0}</span> : <span className="text-xl font-bold uppercase text-muted">vs</span>}
+          {shown ? <span className={clsx(live ? 'neon-text-accent' : flat ? 'text-fg' : 'neon-text')}>{m.score?.home ?? 0}<span className="mx-1 text-muted">:</span>{m.score?.away ?? 0}</span> : <span className="text-xl font-bold uppercase text-muted">vs</span>}
         </div>
         {side(m.awayTeamId, m.awayName)}
       </div>

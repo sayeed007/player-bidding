@@ -1,4 +1,5 @@
 'use client';
+import { matchName } from '@/lib/fixtures-view';
 import { use, useState } from 'react';
 import { ArrowLeft, ArrowLeftRight, CircleDot, Footprints, Square, Target, Trash2, Undo2 } from 'lucide-react';
 import { call, useApi } from '@/lib/client';
@@ -51,7 +52,7 @@ export default function Results({ params }) {
             <li key={m._id}>
               <button disabled={!m.homeTeamId || !m.awayTeamId} onClick={() => setMid(m._id)}
                 className={cx('grad-card !flex !h-auto w-full !flex-col !items-stretch !justify-start gap-2 !rounded-2xl !p-3 !text-left !font-normal !text-fg', m.status === 'live' && '!border-accent glow-accent')}>
-                <span className="flex items-center gap-2 text-xs text-muted"><span>{m.label}</span><span className="ml-auto"><StatusBadge status={m.status} /></span></span>
+                <span className="flex items-center gap-2 text-xs text-muted"><span>{matchName(m)}</span><span className="ml-auto"><StatusBadge status={m.status} /></span></span>
                 <span className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                   <TeamBadge team={{ name: m.homeName }} />
                   <span className="neon-text font-display text-2xl font-bold tabular-nums">{score(m)}</span>
@@ -121,7 +122,7 @@ function MatchPanel({ base, mid, flash, msg, onChange, close }) {
 
       <section className="grad-hero glow-accent my-3 overflow-hidden rounded-3xl p-4 text-white">
         <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-white/85">
-          <span>{m.label} · {dt(m.start)} · {m.venue || 'no venue'}</span>
+          <span>{matchName(m)} · {dt(m.start)} · {m.venue || 'no venue'}</span>
           <span className="ml-auto flex items-center gap-1">
             {['live', 'half_time'].includes(m.status) && <span className="pulse-live inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider"><span className="h-2 w-2 rounded-full bg-white" aria-hidden />Live</span>}
             <StatusBadge status={m.status} /><StatusBadge status={m.resultState} />
