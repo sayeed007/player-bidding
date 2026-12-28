@@ -112,7 +112,7 @@ export default function Standings({ params }) {
                   <Fragment key={x.teamId}>
                     <tr className={clsx(lead && 'bg-primary/10 font-semibold', out && 'bg-danger/10', out && rank === q + 1 && '[&>td]:!border-t-[3px] [&>td]:!border-t-danger')}>
                       <td className={clsx('text-center font-display text-base text-muted', (lead || qual || out) && 'border-l-4', out ? 'border-l-danger' : 'border-l-primary')}>{rank}{out && <span className="sr-only"> (outside the qualification places)</span>}</td>
-                      <td className="max-w-[8rem] pr-2 sm:max-w-none"><Link href={`/t/${tid}/teams/${x.teamId}`} className="text-fg no-underline hover:no-underline"><TeamBadge team={x} size={28} /></Link></td>
+                      <td className="max-w-[8rem] pr-2 sm:max-w-none"><Link href={`/t/${tid}/teams/${x.teamId}`} className="text-fg no-underline hover:no-underline"><TeamBadge team={x} size={28} className="max-w-full" nameClass="!whitespace-normal leading-tight sm:!whitespace-nowrap" /></Link></td>
                       {['P', ...EXTRA, 'GD', ...Object.keys(DISC)].map((k) => <td key={k} className={clsx('text-center', hide(k))}>{k === 'YC' || k === 'RC' ? <CardCount n={val(x, k)} color={k === 'YC' ? 'yellow' : 'red'} /> : val(x, k)}</td>)}
                       <td className={clsx('text-center font-display text-lg font-bold', lead && 'neon-text')}>{x.Pts}</td>
                       <td className="text-center">
